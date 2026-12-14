@@ -121,7 +121,7 @@ final class E2ESubscribePushTests: XCTestCase {
         let methods = RPCMethods(
             ruleEngine: ruleEngine, eventLog: eventLog,
             dispatcher: dispatcher, registry: registry, config: config,
-            metrics: metrics
+            metrics: metrics, bus: bus
         )
         let sockPath = tmpDir + "ipc.sock"
         let ipc = IPCServer(

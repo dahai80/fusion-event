@@ -7,7 +7,7 @@ doc_type: readme
 title: {zh: "fusion-event 说明", en: "fusion-event README"}
 audience: engineer
 status: draft
-version: 0.1.0-rc.9
+version: 0.1.0-rc.10
 updated: 2026-11-07
 owner: "@dahai"
 source_of_truth:
@@ -104,13 +104,14 @@ See [docs/integration.md](docs/integration.md) for the frozen RPC contracts and 
 | [docs/USAGE.md](docs/USAGE.md) | Customers | install, run, configure, troubleshoot |
 | [docs/INTEGRATION guide](docs/integration.md) | Integrators | downstream daemon contracts |
 | [docs/api-reference.md](docs/api-reference.md) | Integrators | full RPC API reference |
+| [docs/event-kinds.md](docs/event-kinds.md) | Integrators | event kind registry + external ingestion (gateway kinds) |
 | [docs/architecture.md](docs/architecture.md) | Developers | system design, pipeline, reliability |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Contributors | build, test, lint, extend |
 | [docs/glob-spec.md](docs/glob-spec.md) | All | path-pattern glob rules |
 
 ## Status
 
-**`0.1.0-rc.9`** — ninth release candidate. All four integration chains E2E-verified against live upstream daemons / in-process server. 71 unit tests passing, 0 failures.
+**`0.1.0-rc.10`** — tenth release candidate. All four integration chains E2E-verified against live upstream daemons / in-process server. 71 unit tests passing, 0 failures.
 
 Known limitations:
 - **EndpointSecurity** privileged source disabled by default — needs Apple `endpoint-security.client` entitlement (pending). `NSWorkspace` provides lower-fidelity process events as degrade.

@@ -99,10 +99,23 @@ triggering downstream — physically isolated from Dispatcher (R4). Returns
 `{"events": "[{event, matched_rules, would_trigger}]"}`.
 
 ### `event.subscribe`
-No params. Acknowledges `{"subscribed": true}`, then the server pushes
-`event.notification` lines for every raw event (pre-rule):
+Optional `params.types` filter (array of kind strings, issue #19). Absent or
+empty = all kinds (#346-compatible). Acknowledges `{"subscribed": true}`, then
+the server pushes `event.notification` lines for the filtered raw events
+(pre-rule). Unknown kind strings in the filter are ignored (logged), not
+rejected:
 ```json
 {"jsonrpc":"2.0","method":"event.notification","params":{"event":{...},"source":"fileModified"}}
+```
+
+### `event.publish`
+External ingestion for registered kinds (issue #19; schema registry:
+`docs/event-kinds.md`). Params: `type` (required, registered kind),
+`payload` (string values, ≤ 16 KB), `target_path` / `timestamp` (optional,
+ms epoch). Unknown `type` or non-string payload values → error `-32020`.
+Published events flow to subscribers, the rule engine, and the event log.
+```json
+{"jsonrpc":"2.0","id":1,"method":"event.publish","params":{"type":"gateway.tier.served","payload":{"task_id":"t-1","tier":"L1"}}}
 ```
 
 ### `event.pong`

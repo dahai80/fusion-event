@@ -46,7 +46,7 @@ if config.esEnabled {
 let methods = RPCMethods(
     ruleEngine: ruleEngine, eventLog: eventLog,
     dispatcher: dispatcher, registry: registry, config: config,
-    metrics: metrics
+    metrics: metrics, bus: bus
 )
 let ipc = IPCServer(
     sockPath: config.sockPath, methods: methods, bus: bus,

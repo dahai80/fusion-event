@@ -185,6 +185,10 @@ actor IPCServer {
         for await event in stream {
             let closed = await isConnClosed(fd: fdLocal)
             guard closed == false else { break }
+            let filter = await connTypeFilter(fd: fdLocal)
+            if let f = filter, !f.contains(event.sourceType) {
+                continue
+            }
             let note = RPCNotification(
                 method: "event.notification",
                 params: AnyCodable(
@@ -216,6 +220,9 @@ actor IPCServer {
                 await touchConn(fd: fd)
                 return
             }
+            if req.method == "event.subscribe" {
+                await applySubscribeFilter(fd: fd, req: req)
+            }
             let resp = await methods.dispatch(req: req)
             if req.id == nil {
                 return
@@ -227,6 +234,9 @@ actor IPCServer {
                 if req.method == "event.pong" {
                     await touchConn(fd: fd)
                     continue
+                }
+                if req.method == "event.subscribe" {
+                    await applySubscribeFilter(fd: fd, req: req)
                 }
                 let resp = await methods.dispatch(req: req)
                 if req.id != nil {
@@ -243,6 +253,30 @@ actor IPCServer {
             conn.lastSeen = UInt64(Date().timeIntervalSince1970)
             connections[fd] = conn
         }
+    }
+
+    // event.subscribe accepts an optional params.types filter (issue #19).
+    // Absent or empty = all kinds (backward compatible with the #346 contract).
+    private func applySubscribeFilter(fd: Int32, req: RPCRequest) {
+        guard let params = req.params?.value as? [String: Any] else { return }
+        guard let rawTypes = params["types"] as? [Any] else { return }
+        var parsed = Set<SystemEventType>()
+        for raw in rawTypes {
+            if let s = raw as? String, let t = SystemEventType(rawValue: s) {
+                parsed.insert(t)
+            } else if let s = raw as? String {
+                FusionLog.ipc.error("event.subscribe unknown type \(s, privacy: .public), ignored fd=\(fd)")
+            }
+        }
+        if var conn = connections[fd] {
+            conn.typeFilter = parsed.isEmpty ? nil : parsed
+            connections[fd] = conn
+            FusionLog.ipc.info("event.subscribe filter fd=\(fd) kinds=\(parsed.map(\.rawValue), privacy: .public)")
+        }
+    }
+
+    private func connTypeFilter(fd: Int32) -> Set<SystemEventType>? {
+        connections[fd]?.typeFilter
     }
 
     private nonisolated static func writeAll(fd: Int32, data: Data) async -> Bool {
@@ -316,6 +350,7 @@ actor IPCServer {
         let fd: Int32
         var cont: AsyncStream<RawEvent>.Continuation?
         var lastSeen: UInt64 = 0
+        var typeFilter: Set<SystemEventType>?
         private var closed: Bool = false
 
         init(fd: Int32) {

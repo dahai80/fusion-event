@@ -7,14 +7,30 @@ doc_type: changelog
 title: {zh: "fusion-event 变更日志", en: "fusion-event Changelog"}
 audience: engineer
 status: draft
-version: 0.1.0-rc.9
-updated: 2026-11-16
+version: 0.1.0-rc.10
+updated: 2026-12-14
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
   - Package.swift
 ---
 # Changelog
+
+## [0.1.0-rc.10] — 2026-12-14
+
+Patch release. External event-kind registry + ingestion for fusion-gateway tier-routing ops events (issue #19, companion to fusion-gateway#820–#823).
+
+### Added
+- **Reserved external kinds** (`gateway.tier.served`, `gateway.escalation.fired`, `gateway.budget.state`): added to `SystemEventType` with stable raw values; gateway owns emission, fusion-event owns transport. Schema registry with field tables: `docs/event-kinds.md`.
+- **`event.publish` RPC** (external ingestion): params `type` (registered kind), `payload` (string values only — metadata-only egress-safe rule, ≤ 16 KB serialized), optional `target_path` (≤ 4096) / `timestamp` (ms, defaults to receive time). Unknown kind or non-string payload value → `-32020`. Published events flow to all subscribers, the rule engine (rules may target these kinds), and the event log.
+- **`event.subscribe` `types` filter**: optional kind-string array; the connection then receives `event.notification` pushes only for those kinds. Absent/empty = all kinds (backward compatible with the frozen #346 studio contract). Unknown kind strings in the filter are ignored (logged), not rejected — subscribing to a future kind must not break the connection.
+- `schema_version` 1 → 2 (additive: new kinds + publish/filter surface).
+
+### Verification
+- `swift test`: 76 passing (5 new: kind raw values/Codable, publish validation ×2, unfiltered push, types filter), 10 skipped, 0 failures
+- `swift-format lint`: 0 warnings
+- `ci/validate_docs.py`: exit 0
+- CI on `main` (this release commit): green
 
 ## [0.1.0-rc.9] — 2026-11-16
 

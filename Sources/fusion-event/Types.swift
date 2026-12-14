@@ -8,6 +8,15 @@ public enum SystemEventType: String, Codable, Sendable {
     case networkStatusChanged
     case systemWake
     case systemSleep
+    // Reserved external kinds (schema registry, issue #19) — emitted by
+    // fusion-gateway via event.publish; fusion-event owns transport only.
+    case gatewayTierServed = "gateway.tier.served"
+    case gatewayEscalationFired = "gateway.escalation.fired"
+    case gatewayBudgetState = "gateway.budget.state"
+
+    public var isExternalKind: Bool {
+        rawValue.hasPrefix("gateway.")
+    }
 }
 
 public struct SystemEvent: Codable, Sendable, Equatable {

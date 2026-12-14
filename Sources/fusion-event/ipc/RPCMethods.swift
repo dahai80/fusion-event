@@ -7,9 +7,11 @@ actor RPCMethods {
     private let registry: SourceRegistry
     private let config: FusionEventConfig
     private let metrics: MetricsCollector
+    private let bus: EventBus
     private let version = "0.1.0-rc.4"
-    private let schemaVersion = 1
+    private let schemaVersion = 2
     private let replayMaxLimit = 10_000
+    private let publishPayloadMaxBytes = 16_384
     private var startedAt: UInt64
 
     init(
@@ -18,7 +20,8 @@ actor RPCMethods {
         dispatcher: Dispatcher,
         registry: SourceRegistry,
         config: FusionEventConfig,
-        metrics: MetricsCollector
+        metrics: MetricsCollector,
+        bus: EventBus
     ) {
         self.ruleEngine = ruleEngine
         self.eventLog = eventLog
@@ -26,6 +29,7 @@ actor RPCMethods {
         self.registry = registry
         self.config = config
         self.metrics = metrics
+        self.bus = bus
         self.startedAt = UInt64(Date().timeIntervalSince1970)
     }
 
@@ -55,6 +59,8 @@ actor RPCMethods {
             return await metricsRpc(req: req)
         case "event.subscribe":
             return ok(req, ["subscribed": true])
+        case "event.publish":
+            return await publish(req: req)
         case "event.pong":
             return ok(req, ["ok": true])
         default:
@@ -220,6 +226,41 @@ actor RPCMethods {
         }
         snap["source_events"] = AnyCodable(evCounts)
         return ok(req, ["ok": true, "metrics": AnyCodable(snap)])
+    }
+
+    // event.publish (issue #19): external ingestion for reserved kinds.
+    // Emitters (fusion-gateway) own emission; fusion-event owns transport.
+    // Metadata-only payloads (egress-safe rule): string values, 16KB total cap.
+    private func publish(req: RPCRequest) async -> RPCResponse {
+        guard let value = req.params?.value as? [String: Any],
+            let typeStr = value["type"] as? String,
+            let type = SystemEventType(rawValue: typeStr)
+        else {
+            return err(req, code: RPCErrorCode.ruleValidation.rawValue, message: "invalid or unknown event type")
+        }
+        var payload = [String: String]()
+        if let p = value["payload"] as? [String: Any] {
+            for (k, v) in p {
+                guard let sv = v as? String else {
+                    return err(req, code: RPCErrorCode.ruleValidation.rawValue, message: "payload values must be strings (metadata-only)")
+                }
+                payload[k] = sv
+            }
+        }
+        let payloadData = (try? JSONEncoder().encode(payload)) ?? Data()
+        if payloadData.count > publishPayloadMaxBytes {
+            return err(req, code: RPCErrorCode.ruleValidation.rawValue, message: "payload too large (>16384 bytes serialized)")
+        }
+        var targetPath = value["target_path"] as? String
+        if let tp = targetPath, tp.count > 4096 {
+            return err(req, code: RPCErrorCode.ruleValidation.rawValue, message: "target_path too long (>4096)")
+        }
+        if targetPath?.isEmpty == true { targetPath = nil }
+        let ts = UInt64((value["timestamp"] as? Int) ?? Int(Date().timeIntervalSince1970 * 1000))
+        let event = RawEvent(sourceType: type, targetPath: targetPath, timestamp: ts, payload: payload, rawFlags: 0)
+        await bus.publish(event)
+        FusionLog.ipc.notice("event.publish type=\(type.rawValue, privacy: .public) payloadKeys=\(payload.count, privacy: .public)")
+        return ok(req, ["published": true, "type": type.rawValue])
     }
 
     private func ok(_ req: RPCRequest, _ result: [String: Any]) -> RPCResponse {
