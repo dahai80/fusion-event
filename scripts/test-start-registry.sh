@@ -1,12 +1,15 @@
 #!/bin/bash
-# Tests for the start.sh port-registry self-check (issue #14, Config Phase 3.3).
+# Tests for the start.sh port-registry self-check (issue #14, Config Phase 3.3;
+# relaxed in issue #22 to allow the UDS-only sentinel `port: 0`).
 # Sources start.sh (dispatch guard prevents command execution) and exercises
 # registry_selfcheck against temp registry copies:
 #   1. missing registry file      -> warn + exit 0 (standalone deploy)
 #   2. no fusion-event entry      -> exit 0 (UDS-only, correctly unregistered)
-#   3. entry with port            -> refuse, exit 1 (misregistration)
-#   4. entry with port + bypass   -> warn + exit 0 (FUSION_SKIP_REGISTRY_CHECK=1)
+#   3. entry with real TCP port   -> refuse, exit 1 (misregistration)
+#   4. real port + bypass flag    -> warn + exit 0 (FUSION_SKIP_REGISTRY_CHECK=1)
 #   5. entry without port         -> exit 0 (documented UDS-only entry is fine)
+#   6. entry with port: 0         -> exit 0 (UDS-only sentinel, #22)
+#   7. sentinel + bypass flag     -> exit 0 (no refusal, no warn)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -83,6 +86,21 @@ services:
 EOF
 export FUSION_REGISTRY="$TMP/nosock.yaml"
 expect "entry without port passes" 0 ""
+
+# 6. entry with port: 0 sentinel (issue #22 — UDS-only, supervisor-loadable)
+cat > "$TMP/sentinel.yaml" <<'EOF'
+services:
+  fusion-event:
+    port: 0
+    purpose: UDS-only reactive event daemon (sentinel for supervisor ServiceEntry parser)
+    boot: T2
+EOF
+export FUSION_REGISTRY="$TMP/sentinel.yaml"
+expect "port: 0 sentinel passes" 0 ""
+
+# 7. sentinel + bypass flag set (no refusal, no warn expected — sentinel is fine)
+FUSION_SKIP_REGISTRY_CHECK=1 expect "port: 0 + bypass flag passes silently" 0 ""
+unset FUSION_SKIP_REGISTRY_CHECK || true
 
 echo "registry self-check tests: pass=$pass fail=$fail"
 [[ $fail -eq 0 ]]

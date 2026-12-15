@@ -34,12 +34,18 @@ rotate_log() {
     fi
 }
 
-# Config Phase 3.3: port-registry self-check (issue #14). fusion-event is a
-# UDS-only daemon — it owns no TCP port, so the register-then-start rule is
-# inverted here: a `port:` entry for this service in port-registry.yaml is a
-# misregistration and must fail at start instead of being caught later by
-# scripts/check-ports.py. Missing registry file = standalone deploy: warn and
-# continue. FUSION_SKIP_REGISTRY_CHECK=1 bypasses the refusal.
+# Config Phase 3.3: port-registry self-check (issue #14, relaxed in #22).
+# fusion-event is a UDS-only daemon — it owns no TCP port, so the
+# register-then-start rule is inverted here: a non-zero `port:` entry for this
+# service in port-registry.yaml is a misregistration and must fail at start
+# instead of being caught later by scripts/check-ports.py.
+#
+# `port: 0` is the UDS-only sentinel used by fusion-guard / fusion-link in the
+# same registry — supervisor's ServiceEntry parser requires `port: u16`
+# (serde, no default), so a UDS-only entry has to carry the sentinel to load.
+# Issue #22: refuse a real TCP port, allow the `0` sentinel, keep the
+# FUSION_SKIP_REGISTRY_CHECK=1 escape hatch unchanged. Missing registry file =
+# standalone deploy: warn and continue.
 registry_selfcheck() {
     local service="fusion-event"
     local registry="${FUSION_REGISTRY:-$HOME/fusion/architecture/port-registry.yaml}"
@@ -47,9 +53,11 @@ registry_selfcheck() {
         echo "warn: port-registry.yaml not found at $registry — registry self-check skipped" >&2
         return 0
     fi
-    if grep -A3 "^  ${service}:" "$registry" 2>/dev/null | grep -q "port:"; then
+    local registered_port
+    registered_port="$(grep -A3 "^  ${service}:" "$registry" 2>/dev/null | grep "^[[:space:]]*port:" 2>/dev/null | head -1 | awk '{print $2}' | tr -d '[:space:]' || true)"
+    if [[ -n "$registered_port" && "$registered_port" != "0" ]]; then
         if [ "${FUSION_SKIP_REGISTRY_CHECK:-}" != "1" ]; then
-            echo "${service} is UDS-only but has a port entry in $registry — refusing to start" >&2
+            echo "${service} is UDS-only but has TCP port ${registered_port} in $registry — refusing to start" >&2
             return 1
         fi
         echo "warn: registry check bypassed (FUSION_SKIP_REGISTRY_CHECK=1)" >&2

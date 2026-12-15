@@ -7,7 +7,7 @@ doc_type: changelog
 title: {zh: "fusion-event 变更日志", en: "fusion-event Changelog"}
 audience: engineer
 status: draft
-version: 0.1.0-rc.11
+version: 0.1.0-rc.12
 updated: 2026-12-15
 owner: "@dahai"
 source_of_truth:
@@ -15,6 +15,21 @@ source_of_truth:
   - Package.swift
 ---
 # Changelog
+
+## [0.1.0-rc.12] — 2026-12-15
+
+Patch release. Relax the port-registry self-check to accept the UDS-only `port: 0` sentinel so the supervisor registration can load (issue #22, blocks [dahai80/fusion-supervisor#216](https://github.com/dahai80/fusion-supervisor/issues/216)).
+
+### Changed
+- **`start.sh` `registry_selfcheck`**: distinguishes the `port: 0` sentinel from a real TCP port. The sentinel is allowed (matches `fusion-guard` / `fusion-link` precedent in the same registry); a non-zero port still refuses to start. `FUSION_SKIP_REGISTRY_CHECK=1` escape hatch unchanged. The supervisor's `ServiceEntry` parser requires `port: u16` (serde, no default), so the sentinel is mandatory for supervisor-managed UDS services to load — the previous blanket refusal forced the supervisor-side env workaround `FUSION_SKIP_REGISTRY_CHECK=1`, which would also mask a real port misregistration.
+- **`scripts/test-start-registry.sh`**: two new cases (`port: 0` sentinel passes; sentinel + bypass flag passes silently) — now 7/7.
+
+### Verification
+- `bash scripts/test-start-registry.sh`: 7/7 pass
+- `swift test`: 79 passing, 10 skipped, 0 failures (no Swift changes)
+- `swift-format lint`: 0 warnings
+- `ci/validate_docs.py`: exit 0
+- CI on `main` (this release commit): green
 
 ## [0.1.0-rc.11] — 2026-12-15
 

@@ -7,7 +7,7 @@ doc_type: guide
 title: {zh: "fusion-event 使用指南", en: "fusion-event Usage Guide"}
 audience: engineer
 status: draft
-version: 0.1.0-rc.11
+version: 0.1.0-rc.12
 updated: 2026-12-15
 owner: "@dahai"
 source_of_truth:
@@ -57,7 +57,7 @@ Two run modes — use one, not both:
 
 `stop` and `status` auto-detect a launchd-managed process. Single-instance locking is enforced (a `mkdir`-based lock — fails fast if another instance holds it).
 
-**Port-registry self-check** (`start` only, config governance Phase 3.3): fusion-event is UDS-only and owns no TCP port, so `start` refuses to launch if a `port:` entry for `fusion-event` ever appears in `port-registry.yaml` (`$FUSION_REGISTRY`, default `~/fusion/architecture/port-registry.yaml`) — that would be a misregistration caught late by `scripts/check-ports.py` otherwise. A missing registry file (standalone deploy) warns and continues; `FUSION_SKIP_REGISTRY_CHECK=1` bypasses the refusal.
+**Port-registry self-check** (`start` only, config governance Phase 3.3; relaxed in issue #22): fusion-event is UDS-only and owns no TCP port, so `start` refuses to launch if a non-zero `port:` entry for `fusion-event` ever appears in `port-registry.yaml` (`$FUSION_REGISTRY`, default `~/fusion/architecture/port-registry.yaml`) — that would be a misregistration caught late by `scripts/check-ports.py` otherwise. The `port: 0` sentinel is **allowed**: it is the UDS-only marker used by `fusion-guard` and `fusion-link` in the same registry, and the supervisor's `ServiceEntry` parser requires `port: u16` (serde, no default), so a UDS-only entry has to carry the sentinel to load. A missing registry file (standalone deploy) warns and continues; `FUSION_SKIP_REGISTRY_CHECK=1` bypasses the refusal.
 
 ## Running under fusion-supervisor
 
@@ -83,7 +83,7 @@ fusion-event should reach `Healthy` **before** `fusion-gateway` when the gateway
 
 ### Port registry
 
-fusion-event owns **no** TCP port and must not be added to `architecture/port-registry.yaml`. The `start.sh` `registry_selfcheck` refuses to launch if a port entry ever appears (see above).
+fusion-event owns **no** TCP port. Its registry entry uses the UDS-only sentinel `port: 0` so the supervisor's `ServiceEntry` parser (which requires `port: u16` via serde) can load it; `start.sh` `registry_selfcheck` accepts the sentinel and refuses only a real TCP port (issue #22). A non-zero port entry would be a misregistration caught at start.
 
 ### Verification under supervisor
 
