@@ -7,14 +7,31 @@ doc_type: changelog
 title: {zh: "fusion-event 变更日志", en: "fusion-event Changelog"}
 audience: engineer
 status: draft
-version: 0.1.0-rc.10
-updated: 2026-12-14
+version: 0.1.0-rc.11
+updated: 2026-12-15
 owner: "@dahai"
 source_of_truth:
   - CHANGELOG.md
   - Package.swift
 ---
 # Changelog
+
+## [0.1.0-rc.11] — 2026-12-15
+
+Patch release. Document the fusion-supervisor integration contract and pin the supervisor UDS probe shape so the registration cannot silently drift (issue #20).
+
+### Added
+- **Supervisor integration section** in `docs/USAGE.md`: lifecycle contract (standard `start.sh`, no `install` under supervisor), probe contract (UDS `ping` → `{"pong":true}`, NDJSON-framed), boot-ordering recommendation (fusion-event before fusion-gateway), port-registry rule (no TCP entry), and a verification runbook for the upstream registration.
+- **`SupervisorProbeTests`** suite: three end-to-end UDS tests against an in-process `IPCServer`. Covers the wire shape `{"jsonrpc":"2.0","method":"ping","id":1}\n` → `result.pong == true`, the richer `event.health` diagnostics method, and the stale-socket negative case (connect() to a leftover socket file must fail so the supervisor probe reports `unreachable` rather than treating a dead file as healthy).
+
+### Notes
+- The supervisor registration itself (service list entry, `ProbeSpec::uds("/tmp/fusion-event.sock")` in `probe_map.rs`, gateway→fusion-event dependency in `dep_map.rs`) lives in the `dahai80/fusion-supervisor` repo and is tracked by [dahai80/fusion-supervisor#216](https://github.com/dahai80/fusion-supervisor/issues/216). Per the workspace governance boundary ("只能修改所在的目录和工程的代码"), fusion-event does not edit the upstream repo.
+
+### Verification
+- `swift test`: 79 passing (3 new), 10 skipped, 0 failures
+- `swift-format lint`: 0 warnings
+- `ci/validate_docs.py`: exit 0
+- CI on `main` (this release commit): green
 
 ## [0.1.0-rc.10] — 2026-12-14
 

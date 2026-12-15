@@ -7,7 +7,7 @@ doc_type: readme
 title: {zh: "fusion-event 说明", en: "fusion-event README"}
 audience: engineer
 status: draft
-version: 0.1.0-rc.10
+version: 0.1.0-rc.11
 updated: 2026-11-07
 owner: "@dahai"
 source_of_truth:
@@ -111,7 +111,7 @@ See [docs/integration.md](docs/integration.md) for the frozen RPC contracts and 
 
 ## Status
 
-**`0.1.0-rc.10`** — tenth release candidate. All four integration chains E2E-verified against live upstream daemons / in-process server. 71 unit tests passing, 0 failures.
+**`0.1.0-rc.11`** — eleventh release candidate. All four integration chains E2E-verified against live upstream daemons / in-process server. 79 unit tests passing, 0 failures. Documents the fusion-supervisor integration contract (issue #20, upstream [dahai80/fusion-supervisor#216](https://github.com/dahai80/fusion-supervisor/issues/216)) and pins the UDS probe wire shape with a dedicated test suite.
 
 Known limitations:
 - **EndpointSecurity** privileged source disabled by default — needs Apple `endpoint-security.client` entitlement (pending). `NSWorkspace` provides lower-fidelity process events as degrade.

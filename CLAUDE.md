@@ -7,7 +7,7 @@ doc_type: readme
 title: {zh: "fusion-event 开发者指南", en: "fusion-event Developer Guide"}
 audience: engineer
 status: draft
-version: 0.1.0-rc.10
+version: 0.1.0-rc.11
 updated: 2026-11-07
 owner: "@dahai"
 source_of_truth:
@@ -19,7 +19,7 @@ This file gives guidance to Claude Code (claude.ai/code) when working with code 
 
 ## Status
 
-**`0.1.0-rc.10`** — implemented and released. macOS-native reactive event daemon, Swift 6 strict concurrency (all `actor`-isolated), standalone Swift Package (was extracted from the Fusion monorepo). 76 unit tests passing, 4 integration chains E2E-verified. Repo is public (Apache 2.0).
+**`0.1.0-rc.11`** — implemented and released. macOS-native reactive event daemon, Swift 6 strict concurrency (all `actor`-isolated), standalone Swift Package (was extracted from the Fusion monorepo). 79 unit tests passing, 4 integration chains E2E-verified. Repo is public (Apache 2.0).
 
 ## What fusion-event Is
 
@@ -58,7 +58,7 @@ See `docs/integration.md` for the frozen contracts, `docs/api-reference.md` for 
 ```bash
 swift build                   # debug
 swift build -c release        # release (what start.sh runs)
-swift test                    # unit tests (71 passing, 10 skipped)
+swift test                    # unit tests (79 passing, 10 skipped)
 swift test --filter GlobTests # single suite
 swift-format lint --recursive .   # swift-format 603.0.0, .swift-format config
 ```

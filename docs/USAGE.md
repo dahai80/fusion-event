@@ -7,8 +7,8 @@ doc_type: guide
 title: {zh: "fusion-event 使用指南", en: "fusion-event Usage Guide"}
 audience: engineer
 status: draft
-version: 0.1.0-rc.7
-updated: 2026-11-07
+version: 0.1.0-rc.11
+updated: 2026-12-15
 owner: "@dahai"
 source_of_truth:
   - docs/USAGE.md
@@ -58,6 +58,47 @@ Two run modes — use one, not both:
 `stop` and `status` auto-detect a launchd-managed process. Single-instance locking is enforced (a `mkdir`-based lock — fails fast if another instance holds it).
 
 **Port-registry self-check** (`start` only, config governance Phase 3.3): fusion-event is UDS-only and owns no TCP port, so `start` refuses to launch if a `port:` entry for `fusion-event` ever appears in `port-registry.yaml` (`$FUSION_REGISTRY`, default `~/fusion/architecture/port-registry.yaml`) — that would be a misregistration caught late by `scripts/check-ports.py` otherwise. A missing registry file (standalone deploy) warns and continues; `FUSION_SKIP_REGISTRY_CHECK=1` bypasses the refusal.
+
+## Running under fusion-supervisor
+
+fusion-event is designed to be orchestrated by `fusion-supervisor` (the workspace-level service manager) in addition to the two run modes above. The supervisor registration lives in the `dahai80/fusion-supervisor` repo (upstream issue [#216](https://github.com/dahai80/fusion-supervisor/issues/216)); this section documents the contract fusion-event exposes so the supervisor wiring is correct and stays correct.
+
+### Lifecycle contract
+
+- Supervisor invokes `bash <repo>/start.sh <start|stop|restart|status>` (the default `start.sh` lifecycle, no special-case needed in `start_map.rs`).
+- Do **not** call `./start.sh install` when supervisor owns the lifecycle — `install` writes a launchd plist, which would double-manage the process. Use only the ad-hoc `start`/`stop` path under supervisor.
+- Single-instance `mkdir` lock at `~/.fusion-event.lock` (path `${DATA_DIR}.lock`) prevents double-start; stale-lock reclamation runs on each `start`.
+
+### Probe contract
+
+- **Probe kind**: UDS JSON-RPC ping. Socket path: `/tmp/fusion-event.sock` (override: `FUSION_EVENT_SOCK`).
+- **Wire message**: `{"jsonrpc":"2.0","method":"ping","id":1}\n` (NDJSON-framed, single `\n` terminator).
+- **Response**: `{"jsonrpc":"2.0","id":1,"result":{"pong":true}}`.
+- The `event.health` method (richer status with version/uptime/per-source counters) is available for diagnostics but the supervisor probe only needs `ping`.
+- Stale socket file after a crash must not count as healthy: the supervisor's `probe_uds_unix` requires both `connect()` success and a pong reply, so a dead socket with no listener is correctly reported `unreachable`.
+
+### Boot ordering
+
+fusion-event should reach `Healthy` **before** `fusion-gateway` when the gateway's `routing_events` sink is enabled — the gateway connects at startup and degrades to drop-and-count if the socket is missing, losing the event stream until the gateway restarts. The supervisor dependency map should declare `fusion-gateway` depends on `fusion-event` (or an equivalent tier annotation).
+
+### Port registry
+
+fusion-event owns **no** TCP port and must not be added to `architecture/port-registry.yaml`. The `start.sh` `registry_selfcheck` refuses to launch if a port entry ever appears (see above).
+
+### Verification under supervisor
+
+After the upstream registration lands, the expected end-to-end check is:
+
+```bash
+fusion-sv status                 # fusion-event shows Healthy
+pgrep -f fusion-event            # note the pid
+kill -9 <pid>                    # simulate crash
+sleep 5                          # wait for supervisor probe tick
+fusion-sv status                 # fusion-event Healthy again (auto-restarted)
+fusion-sv restart fusion-event   # clean lifecycle through supervisor
+```
+
+Then enable `routing_events` on fusion-gateway and confirm `event.subscribe` consumers receive `gateway.*` events.
 
 ## Configuration
 
